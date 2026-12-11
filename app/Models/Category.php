@@ -5,11 +5,14 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 class Category extends Model
 {
     use HasFactory;
+    use SoftDeletes;
 
     protected $fillable = [
         'name',
@@ -39,6 +42,18 @@ class Category extends Model
                 $category->slug = static::generateUniqueSlug($category->name, $category->id);
             }
         });
+
+        static::saved(function () {
+            Cache::forget('dashboard:stats');
+        });
+
+        static::deleted(function () {
+            Cache::forget('dashboard:stats');
+        });
+
+        static::restored(function () {
+            Cache::forget('dashboard:stats');
+        });
     }
 
     /**
@@ -50,7 +65,7 @@ class Category extends Model
         $slug = $baseSlug;
         $counter = 2;
 
-        while (static::where('slug', $slug)
+        while (static::withTrashed()->where('slug', $slug)
             ->when($ignoreId, fn ($query) => $query->where('id', '!=', $ignoreId))
             ->exists()
         ) {
